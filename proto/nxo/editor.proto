@@ -1,0 +1,182 @@
+syntax = "proto3";
+
+package nxo.editor;
+
+import "nxo/types.proto";
+
+// The single gRPC service exposed by nxo-core.
+service EditorService {
+  // Client lifecycle
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+  rpc Unregister(UnregisterRequest) returns (UnregisterResponse);
+
+  // Generic state store
+  rpc Get(GetRequest) returns (GetResponse);
+  rpc Set(SetRequest) returns (SetResponse);
+  rpc Delete(DeleteRequest) returns (DeleteResponse);
+  rpc Subscribe(SubscribeRequest) returns (stream nxo.types.Event);
+
+  // Command execution
+  rpc Execute(ExecuteRequest) returns (ExecuteResponse);
+
+  // Buffer convenience RPCs
+  rpc BufferGetContent(BufferGetContentRequest) returns (BufferGetContentResponse);
+  rpc BufferGetLines(BufferGetLinesRequest) returns (BufferGetLinesResponse);
+  rpc BufferApplyEdits(BufferApplyEditsRequest) returns (BufferApplyEditsResponse);
+  rpc BufferList(BufferListRequest) returns (BufferListResponse);
+
+  // Input forwarding
+  rpc SendInput(SendInputRequest) returns (SendInputResponse);
+  rpc Resize(ResizeRequest) returns (ResizeResponse);
+}
+
+// --- Client lifecycle ---
+
+message CommandDecl {
+  string name = 1;
+  string description = 2;
+}
+
+message RegisterRequest {
+  string name = 1;
+  string version = 2;
+  // "ui", "plugin", or "script"
+  string client_type = 3;
+  repeated string namespaces = 4;
+  repeated CommandDecl commands = 5;
+  nxo.types.ConfigSchema config = 6;
+}
+
+message RegisterResponse {
+  string client_id = 1;
+  bool ok = 2;
+  string error = 3;
+}
+
+message UnregisterRequest {
+  string client_id = 1;
+}
+
+message UnregisterResponse {
+  bool ok = 1;
+}
+
+// --- Generic state store ---
+
+message GetRequest {
+  // Exact key or glob pattern (e.g. "lsp.*")
+  string pattern = 1;
+}
+
+message GetResponse {
+  repeated nxo.types.KeyValue items = 1;
+}
+
+message SetRequest {
+  string client_id = 1;
+  repeated nxo.types.KeyValue items = 2;
+}
+
+message SetResponse {
+  bool ok = 1;
+  string error = 2;
+}
+
+message DeleteRequest {
+  string client_id = 1;
+  repeated string keys = 2;
+}
+
+message DeleteResponse {
+  bool ok = 1;
+  string error = 2;
+}
+
+message SubscribeRequest {
+  string client_id = 1;
+  // Empty = all event types
+  repeated string event_types = 2;
+  repeated string key_patterns = 3;
+}
+
+// --- Command execution ---
+
+message ExecuteRequest {
+  string client_id = 1;
+  string command = 2;
+  repeated string args = 3;
+}
+
+message ExecuteResponse {
+  bool ok = 1;
+  string result = 2;
+  string error = 3;
+}
+
+// --- Buffer convenience RPCs ---
+
+message BufferGetContentRequest {
+  uint64 buffer_id = 1;
+  // Optional; empty = full content.
+  nxo.types.Range range = 2;
+}
+
+message BufferGetContentResponse {
+  string content = 1;
+  uint64 version = 2;
+}
+
+message BufferGetLinesRequest {
+  uint64 buffer_id = 1;
+  uint32 start_line = 2;
+  uint32 end_line = 3;
+}
+
+message BufferGetLinesResponse {
+  repeated string lines = 1;
+  uint64 version = 2;
+  uint32 total_lines = 3;
+}
+
+message BufferApplyEditsRequest {
+  string client_id = 1;
+  uint64 buffer_id = 2;
+  repeated nxo.types.TextEdit edits = 3;
+  uint64 expected_version = 4;
+}
+
+message BufferApplyEditsResponse {
+  bool ok = 1;
+  uint64 new_version = 2;
+  string error = 3;
+}
+
+message BufferListRequest {}
+
+message BufferListResponse {
+  repeated nxo.types.BufferInfo buffers = 1;
+}
+
+// --- Input forwarding ---
+
+message SendInputRequest {
+  string client_id = 1;
+  // e.g. "a", "Enter", "Escape"
+  string key = 2;
+  // e.g. ["ctrl"], ["shift", "alt"]
+  repeated string modifiers = 3;
+}
+
+message SendInputResponse {
+  bool ok = 1;
+}
+
+message ResizeRequest {
+  string client_id = 1;
+  uint32 width = 2;
+  uint32 height = 3;
+}
+
+message ResizeResponse {
+  bool ok = 1;
+}
